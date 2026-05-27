@@ -1,0 +1,450 @@
+   SECTION - A
+
+Q1. Predict the output. What will print to the console when this Spring Boot application
+starts? Write the output in order and give a one-line reason for each.
+
+@Component
+public class MyBean {
+public MyBean() {
+System.out.println("Constructor called");
+}
+@PostConstruct
+public void init() {
+System.out.println("Init called");
+}
+}
+
+ANS:-
+
+Constructor called
+Init called
+
+Reason:
+1. Constructor called
+   The constructor of MyBean is executed first when Spring creates the bean object.
+
+2. Init called
+   The method annotated with @PostConstruct runs immediately after dependency injection and bean creation are completed.
+
+------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q2. The endpoint below compiles and runs but always returns an empty response body.
+Identify the mistake and write the corrected line only.
+
+@Controller
+@RequestMapping("/api/users")
+public class UserController {
+@Autowired UserService service;
+@GetMapping("/{id}")
+public ResponseEntity<User> getUser(@PathVariable Long id) {
+User u = service.findById(id);
+return new ResponseEntity<>(HttpStatus.OK);
+}
+}
+
+ANS:-
+The mistake is that the ResponseEntity is created with only the HTTP status and without the User object (u) in the response body.
+wrong line:- return new ResponseEntity<>(HttpStatus.OK);
+correct line:- return new ResponseEntity<>(u, HttpStatus.OK);
+
+------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q4. What annotation should be added to the transfer() method below, and why? Write the
+annotation and explain in 2 lines what happens if it is missing.
+
+@Service
+public class BankService {
+@Autowired AccountRepository repo;
+public void transfer(Long fromId, Long toId, double amount) {
+Account from = repo.findById(fromId).orElseThrow();
+Account to = repo.findById(toId).orElseThrow();
+from.setBalance(from.getBalance() - amount);
+to.setBalance(to.getBalance() + amount);
+repo.save(from);
+repo.save(to);
+}
+}
+
+ANS:-
+
+Annotation:
+@Transactional
+Explanation:
+@Transactional ensures that both debit and credit operations happen as a single database transaction
+If it is missing and an error occurs after deducting money from one account the second update may fail causing inconsistent
+data (money lost or partially transferred)
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q6 Look at the JWT filter below. (a) Explain in 2 lines what this filter does. (b) There isone bug — the token extracted
+from the header will always be invalid. Find it and write the corrected line.
+
+String header = req.getHeader("Authorization");
+if (header == null || !header.startsWith("Bearer ")) {
+chain.doFilter(req, res);
+return;
+}
+String token = header.substring(6); // extract token
+String username = jwtUtil.extractUsername(token);
+if (username != null) {
+UsernamePasswordAuthenticationToken auth =
+new UsernamePasswordAuthenticationToken(username, null, null);
+SecurityContextHolder.getContext().setAuthentication(auth);
+}
+chain.doFilter(req, res);
+
+ANS:-
+
+(a) What this filter does:
+The filter checks the Authorization header for a JWT token starting with Bearer
+If the token is valid, it extracts the username and sets authentication in the Spring Security context
+
+(b) Bug and corrected line:
+The bug is that Bearer has 7 characters, but substring(6) removes only 6 characters, leaving an extra space
+
+Corrected line:
+java id=zw5gr9
+String token = header.substring(7);
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+                                             SECTION B
+
+Q7 Write a Spring Data JPA repository method using @Query to find all Product entities
+where price is less than a given value and category matches a given string. Use named
+parameters.
+
+ANS:-
+@Query("SELECT p FROM Product p WHERE p.price < :price AND p.category = :category")
+List<Product> findByPriceAndCategory(@Param("price") double price,
+                                     @Param("category") String category);
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q8 Explain the N+1 query problem in JPA in your own words with a simple example.
+What is the most common cause? Write one line of code that fixes it in a @Query method
+using JOIN FETCH.
+
+ANS:-
+The N+1 query problem happens when JPA first executes 1 query to fetch parent records and then executes N additional queries
+to fetch related child data for each parent object Simple Example Suppose we load all Department entities and each department has
+a list of Employee entities 1 query fetches all departments Then JPA runs 1 extra query per department to fetch employees
+If there are 10 departments
+Total queries = 1 + 10 = 11 queries
+Most common cause
+The most common cause is lazy loading FetchType LAZY on relationships like OneToMany or ManyToOne
+Fix using JOIN FETCH
+@Query("SELECT d FROM Department d JOIN FETCH d.employees")
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q9 Write a SQL query to find the second highest salary from a table employees(id, name,
+salary). Use a subquery approach. Then write the same logic as a JPQL @Query method
+in a JPA repository.
+
+ANS:-
+SELECT MAX(salary)
+FROM employees
+WHERE salary < (SELECT MAX(salary) FROM employees);
+
+@Query("SELECT MAX(e.salary) FROM Employee e WHERE e.salary < (SELECT MAX(e2.salary) FROM Employee e2)")
+Double findSecondHighestSalary();
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q10. Given a Student entity with fields name, email, and city, write FOUR Spring Data
+JPA derived query method names (no @Query) for the following: (a) find by city, (b) find by
+name and city, (c) find by email containing a keyword, (d) count students in a city. Write
+the method signatures only.
+
+ANS:-
+
+List<Student> findByCity(String city);
+
+List<Student> findByNameAndCity(String name, String city);
+
+List<Student> findByEmailContaining(String keyword);
+
+long countByCity(String city);
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q11. A developer runs the following code to load 10 orders and print their items. The
+console shows 11 SQL queries instead of 1. What is this problem called? Write the line of
+code that causes it and the one-line fix.
+List<Order> orders = orderRepo.findAll();
+for (Order o : orders) {
+System.out.println(o.getItems().size());
+}
+
+ANS:-
+
+Problem name:
+N+1 Query Problem
+Line that causes it:
+System.out.println(o.getItems().size());
+One-line fix:
+@Query("SELECT o FROM Order o JOIN FETCH o.items")
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+                                                SECTION C
+
+Q12 Write the application.yml configuration and the main class annotation needed to
+register a Spring Boot service named product-service with a Eureka server at
+http://localhost:8761/eureka.
+
+ANS:-
+
+application.yml
+spring:
+  application:
+    name: product-service
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+Main class annotation
+@EnableEurekaClient
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q13. What is a Circuit Breaker in microservices? Why is it needed? Write a Spring Boot
+method that calls an external payment-service using RestTemplate and applies a
+Resilience4j @CircuitBreaker with a fallback method that returns a default
+PaymentResponse object.'
+
+ANS:-
+
+A Circuit Breaker is a design pattern that stops repeated calls to a failing service to prevent system overload and cascading
+failures. It “opens” when failures cross a threshold and temporarily blocks requests, allowing recovery.
+
+need:
+It improves fault tolerance and system stability by avoiding continuous calls to an unavailable or slow microservice.
+
+Spring Boot example with Resilience4j Circuit Breaker
+@CircuitBreaker(name = "paymentService", fallbackMethod = "paymentFallback")
+public PaymentResponse callPaymentService(PaymentRequest request) {
+    return restTemplate.postForObject(
+        "http://payment-service/pay",
+        request,
+        PaymentResponse.class
+    );
+}
+Fallback method:
+public PaymentResponse paymentFallback(PaymentRequest request, Throwable ex) {
+    return new PaymentResponse("FAILED", 0.0);
+}
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q14. What is an API Gateway and what are 2 benefits of using one? Write a Spring Cloud
+Gateway application.yml that routes requests starting with /api/orders/** to order-service
+and /api/users/** to user-service. Use lb:// for load-balanced URIs.
+
+ANS:-
+An API Gateway is a single entry point in a microservices system that routes client requests to the appropriate backend
+microservices.
+
+Two benefits:
+It simplifies client communication by exposing a single URL instead of multiple services.
+It provides centralized features like authentication, logging, and rate limiting.
+Spring Cloud Gateway application.yml
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: order-service
+          uri: lb://order-service
+          predicates:
+            - Path=/api/orders/**
+
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/users/**
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q15. What is Service Discovery in microservices and why is it needed instead of
+hardcoding IP addresses? Name the tool you used in class. Write a RestTemplate bean
+configuration that enables it to resolve service names automatically.            
+
+ANS:-
+
+Service Discovery is a mechanism where microservices automatically register themselves and discover other services using a
+central registry instead of fixed IP addresses.
+
+need:
+It avoids hardcoding IPs because service instances can change dynamically due to scaling, failures, or redeployment, making
+static IPs unreliable.
+
+Tool used in class:
+Eureka (Spring Cloud Netflix Eureka)
+
+RestTemplate bean configuration (with load balancing):-
+@Bean
+@LoadBalanced
+public RestTemplate restTemplate() {
+    return new RestTemplate();
+}
+
+This allows RestTemplate to resolve service names like http://user-service via Eureka instead of using fixed IP addresses.
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q16. You have a monolithic Spring Boot app with modules: UserModule, OrderModule,
+ProductModule. Your team wants to split it into microservices. (a) List 3 benefits of this
+split. (b) List 2 challenges. (c) Briefly explain how Eureka and an API Gateway work
+together so a React frontend can talk to all three services through a single URL.
+
+ANS:-
+(a) Three benefits of splitting into microservices:
+Each module can be developed, deployed, and scaled independently.
+Improves fault isolation so failure in one service does not affect others.
+Enables using different technologies or databases per service if needed.
+(b) Two challenges:
+Increased complexity in managing multiple services and deployments.
+Network communication issues like latency, retries, and failure handling.
+(c) How Eureka and API Gateway work together:
+Eureka registers all microservices like user-service, order-service, and product-service dynamically.
+Spring Cloud Gateway acts as a single entry point for the frontend.
+
+A React app calls only the API Gateway URL. The gateway uses Eureka to discover service locations and routes requests to the
+correct microservice automatically, so the frontend never needs to know individual service URLs.
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q17. Write a JUnit 5 + Mockito unit test for the getById() method below. Your test should:
+(a) use @Mock and @InjectMocks, (b) stub the repository to return a sample Product, and
+(c) assert that the returned product name equals "Laptop".
+
+@Service
+public class ProductService {
+@Autowired ProductRepository repo;
+public Product getById(Long id) {
+return repo.findById(id).orElseThrow();
+}
+}
+
+ANS:-
+@ExtendWith(MockitoExtension.class)
+class ProductServiceTest {
+
+    @Mock
+    private ProductRepository repo;
+
+    @InjectMocks
+    private ProductService service;
+
+    @Test
+    void testGetById() {
+
+        Product product = new Product();
+        product.setName("Laptop");
+
+        Mockito.when(repo.findById(1L))
+                .thenReturn(Optional.of(product));
+
+        Product result = service.getById(1L);
+
+        Assertions.assertEquals("Laptop", result.getName());
+    }
+}
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Q18. What is the difference between @Mock (Mockito) and @MockBean (Spring Boot
+Test)? When would you use each? Write one example of a test class declaration that uses
+@MockBean correctly with @SpringBootTest.
+
+ANS:-
+
+@Mock (Mockito):
+Creates a pure mock object without loading Spring context.
+Used in unit tests with Mockito only.
+
+@MockBean (Spring Boot Test):
+Creates a mock and replaces a bean inside the Spring Application Context.
+Used in Spring Boot integration tests where the Spring context is loaded.
+
+When to use:
+Use @Mock for fast unit testing of a single class (no Spring context).
+Use @MockBean when testing Spring Boot layers (controllers/services) with dependencies replaced in Spring context.
+Example test class using @MockBean:
+@SpringBootTest
+class ProductControllerTest {
+
+    @MockBean
+    private ProductService productService;
+
+    @Autowired
+    private ProductController productController;
+
+}
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+                                        SECTION E
+
+
+Q22. The React component below has a bug that causes it to fetch data in an infinite loop.
+(a) Identify exactly what is wrong. (b) Fix it. (c) Add a simple loading state that shows
+'Loading...' while data is being fetched.
+
+[5M]
+
+function UserList() {
+const [users, setUsers] = useState([]);
+useEffect(() => {
+fetch('/api/users')
+.then(res => res.json())
+.then(data => setUsers(data));
+}); // <-- notice anything?
+return <ul>{users.map(u => <li key={u.id}>{u.name}</li>)}</ul>;
+}
+
+ANS:-
+
+(a) What is wrong?
+The useEffect has no dependency array, so it runs after every render.
+Since setUsers() triggers a re-render, it creates an infinite loop of API calls.
+
+(b) Fix:
+Add an empty dependency array [] so it runs only once (on mount).
+
+(c) Add loading state:
+Corrected code:
+function UserList() {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/users')
+      .then(res => res.json())
+      .then(data => {
+        setUsers(data);
+        setLoading(false);
+      });
+  }, []);
+
+  if (loading) {
+    return <p>Loading...</p>;
+  }
+
+  return (
+    <ul>
+      {users.map(u => (
+        <li key={u.id}>{u.name}</li>
+      ))}
+    </ul>
+  );
+}
